@@ -1,10 +1,12 @@
 // Scheda «Inizio»: chi sono, numeri del sito che contano da soli, app su Google Play, ultimo articolo, carosello
-// «da leggere», i tre argomenti del blog, assaggio della vetrina, di mestiere, invito alle notifiche, caffè e social.
+// «da leggere», triburba, i tre argomenti del blog, assaggio della vetrina, di mestiere, invito alle notifiche, caffè e social.
 // Stesse sezioni della home del sito (pd-home.php).
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import '../dati/archivio.dart';
 import '../dati/formati.dart';
@@ -18,12 +20,62 @@ import 'home.dart';
 import 'scheda.dart';
 import 'vetrina.dart';
 
-const social = [
-  (Icons.facebook_rounded, 'Facebook', 'https://www.facebook.com/pietrodefilippis.pagina', Color(0xFF1877F2)),
-  (Icons.camera_alt_rounded, 'Instagram', 'https://www.instagram.com/pietrodefilippis.it/', Color(0xFFE1306C)),
-  (Icons.tiktok_rounded, 'TikTok', 'https://www.tiktok.com/@pietrodefilippis.it', Color(0xFF111111)),
-  (Icons.telegram_rounded, 'Telegram', 'https://t.me/pietrodefilippisit', Color(0xFF229ED9)),
+// quinto campo: immagine al posto dell'icona (triburba ha il suo emblema, lo stesso del sito)
+const social = <(IconData, String, String, Color, String?)>[
+  (
+    Icons.facebook_rounded,
+    'Facebook',
+    'https://www.facebook.com/pietrodefilippis.pagina',
+    Color(0xFF1877F2),
+    null,
+  ),
+  (
+    Icons.camera_alt_rounded,
+    'Instagram',
+    'https://www.instagram.com/pietrodefilippis.it/',
+    Color(0xFFE1306C),
+    null,
+  ),
+  (
+    Icons.tiktok_rounded,
+    'TikTok',
+    'https://www.tiktok.com/@pietrodefilippis.it',
+    Color(0xFF111111),
+    null,
+  ),
+  (
+    Icons.telegram_rounded,
+    'Telegram',
+    'https://t.me/pietrodefilippisit',
+    Color(0xFF229ED9),
+    null,
+  ),
+  (
+    Icons.groups_rounded,
+    'triburba',
+    'https://triburba.it/u/pietro.de.filippis',
+    Color(0xFF2093EC),
+    'assets/img/triburba.png',
+  ),
 ];
+
+/// Icona di un social: l'immagine se c'è, altrimenti l'icona colorata.
+Widget iconaSocial((IconData, String, String, Color, String?) s, double lato) =>
+    s.$5 != null
+    // emblema pieno con la sfumatura arancio di triburba (come nei contatti del sito): l'originale azzurro chiaro sul bianco quasi spariva
+    ? ShaderMask(
+        blendMode: BlendMode.srcIn,
+        shaderCallback: (r) =>
+            const LinearGradient(colors: [Color(0xFFE0663A), Color(0xFFF0B34A)])
+                .createShader(r),
+        child: Image.asset(
+          s.$5!,
+          width: lato,
+          height: lato,
+          semanticLabel: s.$2,
+        ),
+      )
+    : Icon(s.$1, color: s.$4, size: lato, semanticLabel: s.$2);
 
 class SchedaInizio extends StatelessWidget {
   const SchedaInizio({super.key});
@@ -45,13 +97,21 @@ class SchedaInizio extends StatelessWidget {
             if (archivio.erroreRete != null)
               SliverToBoxAdapter(
                 child: AvvisoRete(
-                  r.isEmpty ? archivio.erroreRete! : 'Senza connessione: stai vedendo l\'ultima copia.',
+                  r.isEmpty
+                      ? archivio.erroreRete!
+                      : 'Senza connessione: stai vedendo l\'ultima copia.',
                   riprova: archivio.aggiorna,
                 ),
               ),
-            if (!archivio.invitoNotificheFatto && defaultTargetPlatform == TargetPlatform.android) const SliverToBoxAdapter(child: _InvitoNotifiche()),
-            if (defaultTargetPlatform == TargetPlatform.android && archivio.catalogo != null && archivio.catalogo!.gruppo('app').any((s) => s.play.isNotEmpty))
-              SliverToBoxAdapter(child: _Store(archivio.catalogo!.gruppo('app'))),
+            if (!archivio.invitoNotificheFatto &&
+                defaultTargetPlatform == TargetPlatform.android)
+              const SliverToBoxAdapter(child: _InvitoNotifiche()),
+            if (defaultTargetPlatform == TargetPlatform.android &&
+                archivio.catalogo != null &&
+                archivio.catalogo!.gruppo('app').any((s) => s.play.isNotEmpty))
+              SliverToBoxAdapter(
+                child: _Store(archivio.catalogo!.gruppo('app')),
+              ),
             if (r.isEmpty && archivio.aggiornando)
               const SliverToBoxAdapter(
                 child: Padding(
@@ -60,7 +120,11 @@ class SchedaInizio extends StatelessWidget {
                 ),
               ),
             if (r.isNotEmpty) ...[
-              _titolo('Ultimo articolo', azione: 'Tutti', onTap: () => schedaAttiva.value = schedaArticoli),
+              _titolo(
+                'Ultimo articolo',
+                azione: 'Tutti',
+                onTap: () => schedaAttiva.value = schedaArticoli,
+              ),
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 sliver: SliverToBoxAdapter(
@@ -68,23 +132,39 @@ class SchedaInizio extends StatelessWidget {
                     child: CardArticoloGrande(
                       r.first,
                       altezza: 340,
-                      etichetta: DateTime.now().difference(r.first.data).inDays < 3 ? 'Nuovo' : null,
+                      etichetta:
+                          DateTime.now().difference(r.first.data).inDays < 3
+                          ? 'Nuovo'
+                          : null,
                     ),
                   ),
                 ),
               ),
             ],
             const SliverToBoxAdapter(child: _ChiediAi()),
+            const SliverToBoxAdapter(
+              child: _Triburba(),
+            ), // come sul sito, subito dopo «Chiedi»
             if (r.length > 1) ...[
               _titolo('Da leggere'),
               SliverToBoxAdapter(child: _Carosello(r.skip(1).take(6).toList())),
             ],
             if (archivio.catalogo?.argomenti.isNotEmpty ?? false) ...[
-              _titolo('Di cosa scrivo', azione: 'Tutti', onTap: () => schedaAttiva.value = schedaArticoli),
-              SliverToBoxAdapter(child: _Argomenti(archivio.catalogo!.argomenti)),
+              _titolo(
+                'Di cosa scrivo',
+                azione: 'Tutti',
+                onTap: () => schedaAttiva.value = schedaArticoli,
+              ),
+              SliverToBoxAdapter(
+                child: _Argomenti(archivio.catalogo!.argomenti),
+              ),
             ],
             if (archivio.catalogo != null) ...[
-              _titolo('Le mie app', azione: 'Vetrina', onTap: () => schedaAttiva.value = schedaVetrina),
+              _titolo(
+                'Le mie app',
+                azione: 'Vetrina',
+                onTap: () => schedaAttiva.value = schedaVetrina,
+              ),
               SliverToBoxAdapter(child: _StrisciaApp(archivio.catalogo!)),
             ],
             if (r.length > 7) ...[
@@ -94,7 +174,8 @@ class SchedaInizio extends StatelessWidget {
                 sliver: SliverList.separated(
                   itemCount: math.min(5, r.length - 7),
                   separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (_, i) => Entrata(ritardo: i, child: RigaArticolo(r[7 + i])),
+                  itemBuilder: (_, i) =>
+                      Entrata(ritardo: i, child: RigaArticolo(r[7 + i])),
                 ),
               ),
             ],
@@ -108,27 +189,31 @@ class SchedaInizio extends StatelessWidget {
     },
   );
 
-  Widget _titolo(String t, {String? azione, VoidCallback? onTap}) => SliverPadding(
-    padding: const EdgeInsets.fromLTRB(20, 26, 12, 12),
-    sliver: SliverToBoxAdapter(
-      child: Row(
-        children: [
-          Expanded(child: Text(t, style: stileTitolo(23))),
-          if (azione != null)
-            TextButton(
-              onPressed: onTap,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(azione, style: const TextStyle(fontWeight: FontWeight.w800)),
-                  const Icon(Icons.chevron_right_rounded, size: 20),
-                ],
-              ),
-            ),
-        ],
-      ),
-    ),
-  );
+  Widget _titolo(String t, {String? azione, VoidCallback? onTap}) =>
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(20, 26, 12, 12),
+        sliver: SliverToBoxAdapter(
+          child: Row(
+            children: [
+              Expanded(child: Text(t, style: stileTitolo(23))),
+              if (azione != null)
+                TextButton(
+                  onPressed: onTap,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        azione,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      const Icon(Icons.chevron_right_rounded, size: 20),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
 }
 
 /// Testata: griglia del sito, saluto, foto con alone, numeri che contano da soli.
@@ -154,10 +239,19 @@ class _Testata extends StatelessWidget {
                   const Expanded(
                     child: Text(
                       'pietrodefilippis.it',
-                      style: TextStyle(color: bianco, fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: .2),
+                      style: TextStyle(
+                        color: bianco,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: .2,
+                      ),
                     ),
                   ),
-                  AzioneTk(Icons.info_rounded, 'Informazioni', () => apriInformazioniPietro(context)),
+                  AzioneTk(
+                    Icons.info_rounded,
+                    'Informazioni',
+                    () => apriInformazioniPietro(context),
+                  ),
                 ],
               ),
               const SizedBox(height: 18),
@@ -171,7 +265,11 @@ class _Testata extends StatelessWidget {
                         Entrata(
                           child: RichText(
                             text: TextSpan(
-                              style: stileTitolo(34, colore: bianco, altezza: 1.05),
+                              style: stileTitolo(
+                                34,
+                                colore: bianco,
+                                altezza: 1.05,
+                              ),
                               children: const [
                                 TextSpan(text: 'Ciao,\nsono '),
                                 TextSpan(
@@ -189,7 +287,12 @@ class _Testata extends StatelessWidget {
                           child: Text(
                             'Scrivo di autismo, tecnologia e del mio quartiere. '
                             'E costruisco plugin, app e programmi, gratis per tutti.',
-                            style: TextStyle(color: grigio300, fontSize: 14, height: 1.45, fontWeight: FontWeight.w500),
+                            style: TextStyle(
+                              color: grigio300,
+                              fontSize: 14,
+                              height: 1.45,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
                       ],
@@ -204,10 +307,20 @@ class _Testata extends StatelessWidget {
                 padding: const EdgeInsets.only(right: 8),
                 child: Row(
                   children: [
-                    _Numero(c?.numeri['articoli'] ?? archivio.recenti.length, 'articoli'),
+                    _Numero(
+                      c?.numeri['articoli'] ?? archivio.recenti.length,
+                      'articoli',
+                    ),
                     _Numero(c?.numeri['plugin'] ?? 0, 'plugin'),
-                    _Numero((c?.numeri['app'] ?? 0) + (c?.numeri['programmi'] ?? 0), 'app e programmi'),
-                    _Numero(c?.installazioniTotali ?? 0, 'installazioni attive', vivo: true),
+                    _Numero(
+                      (c?.numeri['app'] ?? 0) + (c?.numeri['programmi'] ?? 0),
+                      'app e programmi',
+                    ),
+                    _Numero(
+                      c?.installazioniTotali ?? 0,
+                      'installazioni attive',
+                      vivo: true,
+                    ),
                   ],
                 ),
               ),
@@ -223,7 +336,10 @@ class _Testata extends StatelessWidget {
 Widget _quadretto(double lato, Color colore) => Container(
   width: lato,
   height: lato,
-  decoration: BoxDecoration(color: colore, borderRadius: BorderRadius.circular(lato * .2)),
+  decoration: BoxDecoration(
+    color: colore,
+    borderRadius: BorderRadius.circular(lato * .2),
+  ),
 );
 
 class _Ritratto extends StatefulWidget {
@@ -233,8 +349,12 @@ class _Ritratto extends StatefulWidget {
   State<_Ritratto> createState() => _RitrattoState();
 }
 
-class _RitrattoState extends State<_Ritratto> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(seconds: 3))..repeat(reverse: true);
+class _RitrattoState extends State<_Ritratto>
+    with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 3),
+  )..repeat(reverse: true);
 
   @override
   void dispose() {
@@ -270,10 +390,17 @@ class _RitrattoState extends State<_Ritratto> with SingleTickerProviderStateMixi
         Positioned.fill(
           child: Container(
             padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(color: inchiostro3, borderRadius: BorderRadius.circular(22)),
+            decoration: BoxDecoration(
+              color: inchiostro3,
+              borderRadius: BorderRadius.circular(22),
+            ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(18),
-              child: Image.asset('assets/img/pietro.jpg', fit: BoxFit.cover, alignment: const Alignment(0, -.55)),
+              child: Image.asset(
+                'assets/img/pietro.jpg',
+                fit: BoxFit.cover,
+                alignment: const Alignment(0, -.55),
+              ),
             ),
           ),
         ),
@@ -287,7 +414,11 @@ class _RitrattoState extends State<_Ritratto> with SingleTickerProviderStateMixi
             child: Stack(
               children: [
                 Positioned(right: 0, top: 0, child: _quadretto(16, accento)),
-                Positioned(left: 0, top: 8, child: _quadretto(11, const Color(0xFF8CC6F7))),
+                Positioned(
+                  left: 0,
+                  top: 8,
+                  child: _quadretto(11, const Color(0xFF8CC6F7)),
+                ),
                 Positioned(right: 2, bottom: 0, child: _quadretto(8, bianco)),
               ],
             ),
@@ -302,7 +433,13 @@ class _RitrattoState extends State<_Ritratto> with SingleTickerProviderStateMixi
             decoration: BoxDecoration(
               color: bianco,
               borderRadius: BorderRadius.circular(10),
-              boxShadow: const [BoxShadow(color: Color(0x660B1424), blurRadius: 14, offset: Offset(0, 6))],
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x660B1424),
+                  blurRadius: 14,
+                  offset: Offset(0, 6),
+                ),
+              ],
             ),
             child: const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -310,13 +447,26 @@ class _RitrattoState extends State<_Ritratto> with SingleTickerProviderStateMixi
               children: [
                 Text(
                   'PDF',
-                  style: TextStyle(color: accento, fontSize: 8.5, fontWeight: FontWeight.w800, letterSpacing: 1),
+                  style: TextStyle(
+                    color: accento,
+                    fontSize: 8.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1,
+                  ),
                 ),
                 Text(
                   'Webmaster · UX/UI',
-                  style: TextStyle(color: inchiostro, fontSize: 10.5, fontWeight: FontWeight.w800, height: 1.2),
+                  style: TextStyle(
+                    color: inchiostro,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    height: 1.2,
+                  ),
                 ),
-                Text('online dal 2017', style: TextStyle(color: testoMuto, fontSize: 9, height: 1.2)),
+                Text(
+                  'online dal 2017',
+                  style: TextStyle(color: testoMuto, fontSize: 9, height: 1.2),
+                ),
               ],
             ),
           ),
@@ -349,7 +499,10 @@ class _Numero extends StatelessWidget {
                 builder: (_, v, _) => FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(numero(v.round()), style: stileTitolo(24, colore: bianco)),
+                  child: Text(
+                    numero(v.round()),
+                    style: stileTitolo(24, colore: bianco),
+                  ),
                 ),
               ),
             ),
@@ -359,7 +512,12 @@ class _Numero extends StatelessWidget {
         Text(
           etichetta,
           maxLines: 2,
-          style: const TextStyle(color: grigio400, fontSize: 10.5, fontWeight: FontWeight.w700, height: 1.15),
+          style: const TextStyle(
+            color: grigio400,
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+            height: 1.15,
+          ),
         ),
       ],
     ),
@@ -376,7 +534,9 @@ class _InvitoNotifiche extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFFFFF4D6), Color(0xFFFFE7A8)]),
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFFF4D6), Color(0xFFFFE7A8)],
+        ),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -384,8 +544,14 @@ class _InvitoNotifiche extends StatelessWidget {
           Container(
             width: 44,
             height: 44,
-            decoration: BoxDecoration(color: sole, borderRadius: BorderRadius.circular(14)),
-            child: const Icon(Icons.notifications_active_rounded, color: inchiostro),
+            decoration: BoxDecoration(
+              color: sole,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(
+              Icons.notifications_active_rounded,
+              color: inchiostro,
+            ),
           ),
           const SizedBox(width: 12),
           const Expanded(
@@ -394,12 +560,20 @@ class _InvitoNotifiche extends StatelessWidget {
               children: [
                 Text(
                   'Non perderti un articolo',
-                  style: TextStyle(color: inchiostro, fontWeight: FontWeight.w800, fontSize: 14.5),
+                  style: TextStyle(
+                    color: inchiostro,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14.5,
+                  ),
                 ),
                 SizedBox(height: 2),
                 Text(
                   'Ti avviso quando ne esce uno nuovo, o quando arriva una nuova app.',
-                  style: TextStyle(color: Color(0xFF6B5310), fontSize: 12.5, height: 1.3),
+                  style: TextStyle(
+                    color: Color(0xFF6B5310),
+                    fontSize: 12.5,
+                    height: 1.3,
+                  ),
                 ),
               ],
             ),
@@ -414,18 +588,26 @@ class _InvitoNotifiche extends StatelessWidget {
                   if (context.mounted) {
                     avviso(
                       context,
-                      ok
-                          ? 'Fatto: ti avviso io quando c\'è qualcosa di nuovo'
-                          : 'Notifiche non permesse: puoi attivarle dalle impostazioni del telefono',
+                      ok ? 'Fatto: ti avviso io quando c\'è qualcosa di nuovo' : 'Notifiche non permesse: puoi attivarle dalle impostazioni del telefono',
                     );
                   }
                 },
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-                  decoration: BoxDecoration(color: inchiostro, borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: inchiostro,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   child: const Text(
                     'Attiva',
-                    style: TextStyle(color: bianco, fontWeight: FontWeight.w800, fontSize: 14),
+                    style: TextStyle(
+                      color: bianco,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
+                    ),
                   ),
                 ),
               ),
@@ -435,7 +617,11 @@ class _InvitoNotifiche extends StatelessWidget {
                   padding: EdgeInsets.only(top: 6),
                   child: Text(
                     'Non ora',
-                    style: TextStyle(color: Color(0xFF6B5310), fontSize: 12, fontWeight: FontWeight.w700),
+                    style: TextStyle(
+                      color: Color(0xFF6B5310),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
@@ -485,8 +671,16 @@ class _CaroselloState extends State<_Carosello> {
           itemBuilder: (_, i) {
             final d = (i - _pagina).abs().clamp(0.0, 1.0);
             return Padding(
-              padding: EdgeInsets.only(left: i == 0 ? 16 : 6, right: 6, top: 8 + 14 * d, bottom: 8 + 14 * d),
-              child: Opacity(opacity: 1 - d * .25, child: CardArticoloGrande(widget.articoli[i], altezza: 254)),
+              padding: EdgeInsets.only(
+                left: i == 0 ? 16 : 6,
+                right: 6,
+                top: 8 + 14 * d,
+                bottom: 8 + 14 * d,
+              ),
+              child: Opacity(
+                opacity: 1 - d * .25,
+                child: CardArticoloGrande(widget.articoli[i], altezza: 254),
+              ),
             );
           },
         ),
@@ -520,7 +714,11 @@ class _StrisciaApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final voci = [...c.gruppo('app'), ...c.gruppo('giochi'), ...c.gruppo('software')];
+    final voci = [
+      ...c.gruppo('app'),
+      ...c.gruppo('giochi'),
+      ...c.gruppo('software'),
+    ];
     return SizedBox(
       height: 150,
       child: ListView.separated(
@@ -539,9 +737,19 @@ class _StrisciaApp extends StatelessWidget {
                 width: 132,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c1, c2]),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [c1, c2],
+                  ),
                   borderRadius: BorderRadius.circular(22),
-                  boxShadow: [BoxShadow(color: c2.withValues(alpha: .35), blurRadius: 14, offset: const Offset(0, 6))],
+                  boxShadow: [
+                    BoxShadow(
+                      color: c2.withValues(alpha: .35),
+                      blurRadius: 14,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -561,10 +769,16 @@ class _StrisciaApp extends StatelessWidget {
                       s.nome,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: bianco, fontWeight: FontWeight.w800, fontSize: 14.5),
+                      style: const TextStyle(
+                        color: bianco,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14.5,
+                      ),
                     ),
                     Text(
-                      s.gruppo == 'software' ? s.disponibili.join(' · ') : etichettaTipo(s.gruppo),
+                      s.gruppo == 'software'
+                          ? s.disponibili.join(' · ')
+                          : etichettaTipo(s.gruppo),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -597,39 +811,65 @@ class _Etichetta extends StatelessWidget {
       const SizedBox(width: 2),
       _quadretto(6, accento),
       const SizedBox(width: 2),
-      Transform.translate(offset: const Offset(0, -3), child: _quadretto(6, const Color(0xFF8CC6F7))),
+      Transform.translate(
+        offset: const Offset(0, -3),
+        child: _quadretto(6, const Color(0xFF8CC6F7)),
+      ),
       const SizedBox(width: 8),
       Text(
         testo,
-        style: const TextStyle(color: Color(0xFF8CC6F7), fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: .3),
+        style: const TextStyle(
+          color: Color(0xFF8CC6F7),
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          letterSpacing: .3,
+        ),
       ),
     ],
   );
 }
 
 /// Pagina sviluppatore su Google Play: tutte le app pubblicate.
-const paginaPlay = 'https://play.google.com/store/apps/dev?id=7693415642899552584';
-const paginaAppStore = 'https://apps.apple.com/it/developer/pietro-de-filippis/id1178454007';
+const paginaPlay =
+    'https://play.google.com/store/apps/dev?id=7693415642899552584';
+const paginaAppStore =
+    'https://apps.apple.com/it/developer/pietro-de-filippis/id1178454007';
 
 /// Logo di Google Play in quattro spicchi (disegnato qui, come sul sito).
 class _LogoPlay extends StatelessWidget {
   const _LogoPlay();
 
   @override
-  Widget build(BuildContext context) => CustomPaint(size: const Size.square(26), painter: _PittorePlay());
+  Widget build(BuildContext context) =>
+      CustomPaint(size: const Size.square(26), painter: _PittorePlay());
 }
 
 class _PittorePlay extends CustomPainter {
   @override
   void paint(Canvas canvas, Size s) {
     final k = s.width / 24;
-    void spicchio(List<Offset> p, Color c) =>
-        canvas.drawPath(Path()..addPolygon([for (final o in p) o * k], true), Paint()..color = c);
+    void spicchio(List<Offset> p, Color c) => canvas.drawPath(
+      Path()..addPolygon([for (final o in p) o * k], true),
+      Paint()..color = c,
+    );
     const centro = Offset(12.3, 12);
     spicchio(const [Offset(3.4, 2.4), Offset(3.4, 21.6), centro], accento);
-    spicchio(const [Offset(3.4, 2.4), Offset(15.4, 8.9), centro], const Color(0xFF22C55E));
-    spicchio(const [Offset(3.4, 21.6), Offset(15.4, 15.1), centro], const Color(0xFFEF4444));
-    spicchio(const [Offset(15.4, 8.9), Offset(20.6, 12), Offset(15.4, 15.1), centro], sole);
+    spicchio(const [
+      Offset(3.4, 2.4),
+      Offset(15.4, 8.9),
+      centro,
+    ], const Color(0xFF22C55E));
+    spicchio(const [
+      Offset(3.4, 21.6),
+      Offset(15.4, 15.1),
+      centro,
+    ], const Color(0xFFEF4444));
+    spicchio(const [
+      Offset(15.4, 8.9),
+      Offset(20.6, 12),
+      Offset(15.4, 15.1),
+      centro,
+    ], sole);
   }
 
   @override
@@ -638,10 +878,306 @@ class _PittorePlay extends CustomPainter {
 
 /// «Le mie app sono su Google Play» (come la scena «store» del sito): tessere delle app, verdi quelle già su Play.
 /// La chat con l'AI, come la sezione «Non cercare. Chiedi.» del sito: le domande aprono la chat con la risposta.
+/// «Ho creato triburba, il social dei quartieri.» come la sezione della home del sito (pd-triburba.php):
+/// numeri e zone accese chiesti dal vivo a triburba (stessa fonte del sito, /api/zone-accese), pastiglie
+/// colorate delle zone, Iscriviti gratis e Scopri come funziona. Senza rete restano testo e bottoni.
+class _Triburba extends StatefulWidget {
+  const _Triburba();
+  @override
+  State<_Triburba> createState() => _TriburbaState();
+}
+
+class _TriburbaState extends State<_Triburba> {
+  static const _arancio = Color(0xFFE0663A), _oro = Color(0xFFF0B34A);
+  List<int>? _numeri; // zone accese, quartieri in arrivo, comuni in arrivo
+  List<(String, Color)> _zone = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _carica();
+  }
+
+  Future<void> _carica() async {
+    try {
+      final r = await http
+          .get(
+            Uri.parse(
+              'https://triburba.it/api/zone-accese?m=${DateTime.now().millisecondsSinceEpoch ~/ 60000}',
+            ),
+          )
+          .timeout(const Duration(seconds: 10));
+      if (r.statusCode != 200) return;
+      final d = jsonDecode(utf8.decode(r.bodyBytes));
+      if (d is! Map || d['ok'] != true || d['zone'] is! List) return;
+      int n(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
+      final q = n(d['quartieri']), c = n(d['comuni']);
+      // stessi conti del sito: accese = quartieri + comuni, in arrivo = totale meno accesi
+      final numeri = [
+        q + c,
+        math.max(0, n(d['quartieri_tot']) - q),
+        math.max(0, n(d['comuni_tot']) - c),
+      ];
+      final zone = <(String, Color)>[];
+      for (final z in d['zone'] as List) {
+        if (z is! Map || '${z['nome'] ?? ''}'.isEmpty) continue;
+        final hex = '${z['colore'] ?? ''}';
+        final col = RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(hex)
+            ? Color(int.parse('FF${hex.substring(1)}', radix: 16))
+            : _arancio;
+        zone.add(('${z['nome']}', col));
+      }
+      if (!mounted) return;
+      setState(() {
+        _numeri = numeri;
+        _zone = zone;
+      });
+    } catch (_) {
+      // senza rete la sezione resta com'è, senza numeri
+    }
+  }
+
+  Widget _luce(double lato, Color c) => Container(
+    width: lato,
+    height: lato,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: RadialGradient(
+        colors: [c.withValues(alpha: .42), c.withValues(alpha: 0)],
+      ),
+    ),
+  );
+
+  Widget _numero(int v, String etichetta) => Expanded(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ShaderMask(
+          shaderCallback: (r) =>
+              const LinearGradient(colors: [_oro, _arancio]).createShader(r),
+          child: Text(
+            '$v',
+            style: stileTitolo(28, colore: bianco, altezza: 1.05),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          etichetta,
+          style: const TextStyle(
+            color: Color(0xFF93A4BB),
+            fontSize: 12,
+            height: 1.25,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Entrata(
+    child: Container(
+      margin: const EdgeInsets.fromLTRB(16, 22, 16, 0),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        color: const Color(0xFF0E0A08),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x400B1424),
+            blurRadius: 24,
+            offset: Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          Positioned(right: -90, top: -100, child: _luce(280, _arancio)),
+          Positioned(left: -100, bottom: -120, child: _luce(280, _oro)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _Etichetta('il mio social · online su triburba.it'),
+                const SizedBox(height: 10),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      const TextSpan(text: 'Ho creato '),
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.baseline,
+                        baseline: TextBaseline.alphabetic,
+                        child: ShaderMask(
+                          shaderCallback: (r) =>
+                              const LinearGradient(colors: [_oro, _arancio])
+                                  .createShader(r),
+                          child: Text(
+                            'triburba',
+                            style: stileTitolo(
+                              30,
+                              colore: bianco,
+                              altezza: 1.12,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const TextSpan(text: ',\nil social dei quartieri.'),
+                    ],
+                  ),
+                  style: stileTitolo(30, colore: bianco, altezza: 1.12),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Le notizie del tuo quartiere, scritte da chi ci abita: nome vero, regole scelte dai residenti, niente algoritmo e niente pubblicità. È nato a Napoli e si accende una zona alla volta.',
+                  style: TextStyle(
+                    color: Color(0xFFD9CFC6),
+                    fontSize: 15,
+                    height: 1.45,
+                  ),
+                ),
+                if (_numeri != null) ...[
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      _numero(
+                        _numeri![0],
+                        _numeri![0] == 1 ? 'zona accesa' : 'zone accese',
+                      ),
+                      _numero(_numeri![1], 'quartieri in arrivo'),
+                      _numero(_numeri![2], 'comuni in arrivo'),
+                    ],
+                  ),
+                ],
+                if (_zone.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 7,
+                    runSpacing: 7,
+                    children: [
+                      for (final z in _zone.take(12))
+                        Container(
+                          padding: const EdgeInsets.fromLTRB(9, 5, 11, 5),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(999),
+                            color: Colors.white.withValues(alpha: .07),
+                            border: Border.all(
+                              color: z.$2.withValues(alpha: .55),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: z.$2,
+                                  boxShadow: [
+                                    BoxShadow(color: z.$2, blurRadius: 6),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                z.$1,
+                                style: const TextStyle(
+                                  color: bianco,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 18),
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () =>
+                        apriLink(context, 'https://triburba.it/register'),
+                    child: Ink(
+                      height: 52,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        gradient: const LinearGradient(
+                          colors: [_arancio, _oro],
+                        ),
+                      ),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'Iscriviti gratis',
+                            style: TextStyle(
+                              color: Color(0xFF1A0E06),
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          Icon(
+                            Icons.arrow_forward_rounded,
+                            color: Color(0xFF1A0E06),
+                            size: 20,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => apriLink(
+                      context,
+                      'https://pietrodefilippis.it/triburba/',
+                    ),
+                    child: Ink(
+                      height: 50,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        color: Colors.white.withValues(alpha: .06),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: .22),
+                        ),
+                      ),
+                      child: const Center(
+                        child: Text(
+                          'Scopri come funziona',
+                          style: TextStyle(
+                            color: bianco,
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class _ChiediAi extends StatelessWidget {
   const _ChiediAi();
 
-  static const _idee = ['Chi è Pietro De Filippis?', 'Pietro realizza siti web?', 'Ci sono app per il telefono?'];
+  static const _idee = [
+    'Chi è Pietro De Filippis?',
+    'Pietro realizza siti web?',
+    'Ci sono app per il telefono?',
+  ];
 
   void _apri(String domanda) {
     domandaPerAi.value = domanda;
@@ -656,12 +1192,22 @@ class _ChiediAi extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
         color: const Color(0xFF050A14),
-        boxShadow: const [BoxShadow(color: Color(0x400B1424), blurRadius: 24, offset: Offset(0, 10))],
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x400B1424),
+            blurRadius: 24,
+            offset: Offset(0, 10),
+          ),
+        ],
       ),
       child: Stack(
         children: [
           Positioned(left: -90, top: -100, child: _luce(280, accento)),
-          Positioned(right: -90, bottom: -110, child: _luce(280, const Color(0xFF6366F1))),
+          Positioned(
+            right: -90,
+            bottom: -110,
+            child: _luce(280, const Color(0xFF6366F1)),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
             child: Column(
@@ -669,21 +1215,34 @@ class _ChiediAi extends StatelessWidget {
               children: [
                 const _Etichetta('novità · intelligenza artificiale'),
                 const SizedBox(height: 8),
-                Text('Non cercare.', style: stileTitolo(32, colore: bianco, altezza: 1.1)),
+                Text(
+                  'Non cercare.',
+                  style: stileTitolo(32, colore: bianco, altezza: 1.1),
+                ),
                 ShaderMask(
-                  shaderCallback: (r) => const LinearGradient(colors: [Color(0xFF8CC6F7), accento, sole]).createShader(r),
+                  shaderCallback: (r) => const LinearGradient(
+                    colors: [Color(0xFF8CC6F7), accento, sole],
+                  ).createShader(r),
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 4, right: 6),
                     child: Text(
                       'Chiedi.',
-                      style: stileTitolo(32, colore: bianco, altezza: 1.15).copyWith(fontStyle: FontStyle.italic),
+                      style: stileTitolo(
+                        32,
+                        colore: bianco,
+                        altezza: 1.15,
+                      ).copyWith(fontStyle: FontStyle.italic),
                     ),
                   ),
                 ),
                 const SizedBox(height: 8),
                 const Text(
                   'tk-ai è l\'intelligenza artificiale che ho costruito io. Ha letto il sito, capisce le domande come le scrivi e ti porta alla pagina giusta.',
-                  style: TextStyle(color: Color(0xFFC9D6E8), fontSize: 15, height: 1.45),
+                  style: TextStyle(
+                    color: Color(0xFFC9D6E8),
+                    fontSize: 15,
+                    height: 1.45,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 Material(
@@ -700,16 +1259,33 @@ class _ChiediAi extends StatelessWidget {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.auto_awesome_rounded, color: sole, size: 20),
+                          const Icon(
+                            Icons.auto_awesome_rounded,
+                            color: sole,
+                            size: 20,
+                          ),
                           const SizedBox(width: 10),
                           const Expanded(
-                            child: Text('Fai una domanda…', style: TextStyle(color: Color(0xFF93A4BB), fontSize: 15.5)),
+                            child: Text(
+                              'Fai una domanda…',
+                              style: TextStyle(
+                                color: Color(0xFF93A4BB),
+                                fontSize: 15.5,
+                              ),
+                            ),
                           ),
                           Container(
                             width: 42,
                             height: 42,
-                            decoration: BoxDecoration(color: accento, borderRadius: BorderRadius.circular(13)),
-                            child: const Icon(Icons.arrow_forward_rounded, color: bianco, size: 21),
+                            decoration: BoxDecoration(
+                              color: accento,
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                            child: const Icon(
+                              Icons.arrow_forward_rounded,
+                              color: bianco,
+                              size: 21,
+                            ),
                           ),
                         ],
                       ),
@@ -725,13 +1301,23 @@ class _ChiediAi extends StatelessWidget {
                       GestureDetector(
                         onTap: () => _apri(d),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 13,
+                            vertical: 8,
+                          ),
                           decoration: BoxDecoration(
                             color: const Color(0x12FFFFFF),
                             borderRadius: BorderRadius.circular(99),
                             border: Border.all(color: const Color(0x33FFFFFF)),
                           ),
-                          child: Text(d, maxLines: 1, style: const TextStyle(color: Color(0xFFDFE8F4), fontSize: 13)),
+                          child: Text(
+                            d,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              color: Color(0xFFDFE8F4),
+                              fontSize: 13,
+                            ),
+                          ),
                         ),
                       ),
                   ],
@@ -759,7 +1345,9 @@ class _ChiediAi extends StatelessWidget {
     height: lato,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      gradient: RadialGradient(colors: [c.withValues(alpha: .42), c.withValues(alpha: 0)]),
+      gradient: RadialGradient(
+        colors: [c.withValues(alpha: .42), c.withValues(alpha: 0)],
+      ),
     ),
   );
 }
@@ -776,7 +1364,14 @@ class _DoteAi extends StatelessWidget {
     children: [
       Icon(icona, color: const Color(0xFF8CC6F7), size: 16),
       const SizedBox(width: 5),
-      Text(testo, style: const TextStyle(color: Color(0xFFAEBCD0), fontSize: 12.5, fontWeight: FontWeight.w600)),
+      Text(
+        testo,
+        style: const TextStyle(
+          color: Color(0xFFAEBCD0),
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     ],
   );
 }
@@ -797,12 +1392,22 @@ class _Store extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(26),
           color: inchiostro,
-          boxShadow: const [BoxShadow(color: Color(0x400B1424), blurRadius: 24, offset: Offset(0, 10))],
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x400B1424),
+              blurRadius: 24,
+              offset: Offset(0, 10),
+            ),
+          ],
         ),
         child: Stack(
           children: [
             // aloni verde e blu come sul sito
-            Positioned(right: -80, top: -90, child: _alone(260, const Color(0xFF22C55E))),
+            Positioned(
+              right: -80,
+              top: -90,
+              child: _alone(260, const Color(0xFF22C55E)),
+            ),
             Positioned(left: -90, bottom: -110, child: _alone(280, accento)),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
@@ -811,15 +1416,25 @@ class _Store extends StatelessWidget {
                 children: [
                   const _Etichetta('novità · app ufficiali'),
                   const SizedBox(height: 8),
-                  Text('Le mie app sono', style: stileTitolo(27, colore: bianco, altezza: 1.1)),
+                  Text(
+                    'Le mie app sono',
+                    style: stileTitolo(27, colore: bianco, altezza: 1.1),
+                  ),
                   ShaderMask(
-                    shaderCallback: (r) =>
-                        const LinearGradient(colors: [Color(0xFF4ADE80), Color(0xFF8CC6F7), sole]).createShader(r),
+                    shaderCallback: (r) => const LinearGradient(
+                      colors: [Color(0xFF4ADE80), Color(0xFF8CC6F7), sole],
+                    ).createShader(r),
                     child: Padding(
                       padding: const EdgeInsets.only(bottom: 4),
                       child: Text(
-                        suIos > 0 ? 'su Google Play e App Store.' : 'su Google Play.',
-                        style: stileTitolo(27, colore: bianco, altezza: 1.15).copyWith(fontStyle: FontStyle.italic),
+                        suIos > 0
+                            ? 'su Google Play e App Store.'
+                            : 'su Google Play.',
+                        style: stileTitolo(
+                          27,
+                          colore: bianco,
+                          altezza: 1.15,
+                        ).copyWith(fontStyle: FontStyle.italic),
                       ),
                     ),
                   ),
@@ -830,7 +1445,12 @@ class _Store extends StatelessWidget {
                               'Su Android da Google Play, su iPhone dall\'App Store.'
                         : 'Controllate da Google, si installano con un tocco e si aggiornano da sole. '
                               'E presto arrivano anche su iPhone, dall\'App Store.',
-                    style: const TextStyle(color: grigio300, fontSize: 13.5, height: 1.45, fontWeight: FontWeight.w500),
+                    style: const TextStyle(
+                      color: grigio300,
+                      fontSize: 13.5,
+                      height: 1.45,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                   const SizedBox(height: 18),
                   GridView.count(
@@ -863,8 +1483,14 @@ class _Store extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: _Bollo(
-                          logo: const Icon(Icons.apple, color: bianco, size: 28),
-                          sopra: suIos > 0 ? 'Disponibili su' : 'Prossimamente su',
+                          logo: const Icon(
+                            Icons.apple,
+                            color: bianco,
+                            size: 28,
+                          ),
+                          sopra: suIos > 0
+                              ? 'Disponibili su'
+                              : 'Prossimamente su',
                           nome: 'App Store',
                           presto: suIos == 0,
                           onTap: () => apriLink(context, paginaAppStore),
@@ -877,7 +1503,12 @@ class _Store extends StatelessWidget {
                     suIos > 0
                         ? '$su app su Google Play · $suIos su App Store · tutte gratis, senza pubblicità'
                         : '$su app già su Google Play · ${app.length - su} in arrivo · tutte gratis, senza pubblicità',
-                    style: const TextStyle(color: grigio300, fontSize: 12, height: 1.4, fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                      color: grigio300,
+                      fontSize: 12,
+                      height: 1.4,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ),
@@ -893,7 +1524,9 @@ class _Store extends StatelessWidget {
     height: lato,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      gradient: RadialGradient(colors: [c.withValues(alpha: .35), c.withValues(alpha: 0)]),
+      gradient: RadialGradient(
+        colors: [c.withValues(alpha: .35), c.withValues(alpha: 0)],
+      ),
     ),
   );
 }
@@ -907,7 +1540,8 @@ class _TesseraStore extends StatelessWidget {
   Widget build(BuildContext context) {
     final su = s.play.isNotEmpty;
     return Premibile(
-      onTap: () => su ? apriLink(context, s.play) : apriSchedaProgramma(context, s),
+      onTap: () =>
+          su ? apriLink(context, s.play) : apriSchedaProgramma(context, s),
       child: Column(
         children: [
           Container(
@@ -918,10 +1552,20 @@ class _TesseraStore extends StatelessWidget {
               color: su ? bianco : bianco.withValues(alpha: .1),
               borderRadius: BorderRadius.circular(17),
               border: Border.all(
-                color: su ? const Color(0xFF22C55E) : bianco.withValues(alpha: .14),
+                color: su
+                    ? const Color(0xFF22C55E)
+                    : bianco.withValues(alpha: .14),
                 width: su ? 2.5 : 1,
               ),
-              boxShadow: su ? const [BoxShadow(color: Color(0x8022C55E), blurRadius: 16, offset: Offset(0, 6))] : null,
+              boxShadow: su
+                  ? const [
+                      BoxShadow(
+                        color: Color(0x8022C55E),
+                        blurRadius: 16,
+                        offset: Offset(0, 6),
+                      ),
+                    ]
+                  : null,
             ),
             child: Opacity(
               opacity: su ? 1 : .7,
@@ -933,7 +1577,11 @@ class _TesseraStore extends StatelessWidget {
             s.nome,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: bianco, fontSize: 11.5, fontWeight: FontWeight.w800),
+            style: const TextStyle(
+              color: bianco,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: 2),
           Row(
@@ -942,7 +1590,11 @@ class _TesseraStore extends StatelessWidget {
               if (su) ...[const PuntinoVivo(lato: 5), const SizedBox(width: 4)],
               Flexible(
                 child: Text(
-                  su ? (s.ios.isNotEmpty ? 'Play · App Store' : 'su Google Play') : 'in arrivo',
+                  su
+                      ? (s.ios.isNotEmpty
+                            ? 'Play · App Store'
+                            : 'su Google Play')
+                      : 'in arrivo',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -962,7 +1614,13 @@ class _TesseraStore extends StatelessWidget {
 
 /// Bottone nero «Disponibili su Google Play / App Store»; «Prossimamente su» spento col bollino PRESTO finché non c'è.
 class _Bollo extends StatelessWidget {
-  const _Bollo({required this.logo, required this.sopra, required this.nome, this.onTap, this.presto = false});
+  const _Bollo({
+    required this.logo,
+    required this.sopra,
+    required this.nome,
+    this.onTap,
+    this.presto = false,
+  });
 
   final Widget logo;
   final String sopra, nome;
@@ -978,7 +1636,9 @@ class _Bollo extends StatelessWidget {
         color: Colors.black,
         borderRadius: BorderRadius.circular(13),
         border: Border.all(
-          color: presto ? bianco.withValues(alpha: .16) : const Color(0xFF4ADE80),
+          color: presto
+              ? bianco.withValues(alpha: .16)
+              : const Color(0xFF4ADE80),
           width: presto ? 1 : 1.4,
         ),
       ),
@@ -996,11 +1656,20 @@ class _Bollo extends StatelessWidget {
                 children: [
                   Text(
                     sopra,
-                    style: const TextStyle(color: grigio300, fontSize: 10, fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                      color: grigio300,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   Text(
                     nome,
-                    style: const TextStyle(color: bianco, fontSize: 18, fontWeight: FontWeight.w800, height: 1.1),
+                    style: const TextStyle(
+                      color: bianco,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      height: 1.1,
+                    ),
                   ),
                 ],
               ),
@@ -1019,10 +1688,18 @@ class _Bollo extends StatelessWidget {
           right: -4,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-            decoration: BoxDecoration(color: sole, borderRadius: BorderRadius.circular(7)),
+            decoration: BoxDecoration(
+              color: sole,
+              borderRadius: BorderRadius.circular(7),
+            ),
             child: const Text(
               'PRESTO',
-              style: TextStyle(color: inchiostro, fontSize: 9.5, fontWeight: FontWeight.w900, letterSpacing: .8),
+              style: TextStyle(
+                color: inchiostro,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w900,
+                letterSpacing: .8,
+              ),
             ),
           ),
         ),
@@ -1064,12 +1741,19 @@ class _Argomenti extends StatelessWidget {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(24),
                     color: inchiostro2,
-                    boxShadow: const [BoxShadow(color: Color(0x330B1424), blurRadius: 18, offset: Offset(0, 8))],
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x330B1424),
+                        blurRadius: 18,
+                        offset: Offset(0, 8),
+                      ),
+                    ],
                   ),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (a.ultimaImmagine.isNotEmpty) ImmagineRete(a.ultimaImmagine),
+                      if (a.ultimaImmagine.isNotEmpty)
+                        ImmagineRete(a.ultimaImmagine),
                       // scuro dal basso: il testo resta sempre leggibile
                       const DecoratedBox(
                         decoration: BoxDecoration(
@@ -1090,31 +1774,52 @@ class _Argomenti extends StatelessWidget {
                                 Container(
                                   width: 38,
                                   height: 38,
-                                  decoration: BoxDecoration(color: accento, borderRadius: BorderRadius.circular(12)),
-                                  child: Icon(_icone[a.chiave] ?? Icons.article_rounded, color: bianco, size: 21),
+                                  decoration: BoxDecoration(
+                                    color: accento,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Icon(
+                                    _icone[a.chiave] ?? Icons.article_rounded,
+                                    color: bianco,
+                                    size: 21,
+                                  ),
                                 ),
                                 const Spacer(),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: bianco.withValues(alpha: .16),
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Text(
                                     '${a.totale} articoli',
-                                    style: const TextStyle(color: bianco, fontSize: 12, fontWeight: FontWeight.w800),
+                                    style: const TextStyle(
+                                      color: bianco,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
                             const Spacer(),
-                            Text(a.titolo, style: stileTitolo(23, colore: bianco)),
+                            Text(
+                              a.titolo,
+                              style: stileTitolo(23, colore: bianco),
+                            ),
                             const SizedBox(height: 4),
                             Text(
                               a.descrizione,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: grigio300, fontSize: 12.5, height: 1.35),
+                              style: const TextStyle(
+                                color: grigio300,
+                                fontSize: 12.5,
+                                height: 1.35,
+                              ),
                             ),
                             if (a.ultimoTitolo.isNotEmpty) ...[
                               const SizedBox(height: 8),
@@ -1123,14 +1828,21 @@ class _Argomenti extends StatelessWidget {
                                   children: [
                                     const TextSpan(
                                       text: 'L\'ultimo · ',
-                                      style: TextStyle(color: sole, fontWeight: FontWeight.w800),
+                                      style: TextStyle(
+                                        color: sole,
+                                        fontWeight: FontWeight.w800,
+                                      ),
                                     ),
                                     TextSpan(text: a.ultimoTitolo),
                                   ],
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: bianco, fontSize: 12.5, fontWeight: FontWeight.w600),
+                                style: const TextStyle(
+                                  color: bianco,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ],
                           ],
@@ -1152,10 +1864,26 @@ class _Mestiere extends StatelessWidget {
   const _Mestiere();
 
   static const _servizi = [
-    (Icons.code_rounded, 'Webmaster', 'Siti professionali, plugin su misura, temi e prestazioni.'),
-    (Icons.brush_rounded, 'Web e UX/UI design', 'Grafica ed esperienza visiva, foto e video.'),
-    (Icons.smartphone_rounded, 'App Android e iOS', 'App per telefono e programmi per Windows, Mac e Linux.'),
-    (Icons.storefront_rounded, 'eCommerce', 'Negozi online e vendita sui marketplace.'),
+    (
+      Icons.code_rounded,
+      'Webmaster',
+      'Siti professionali, plugin su misura, temi e prestazioni.',
+    ),
+    (
+      Icons.brush_rounded,
+      'Web e UX/UI design',
+      'Grafica ed esperienza visiva, foto e video.',
+    ),
+    (
+      Icons.smartphone_rounded,
+      'App Android e iOS',
+      'App per telefono e programmi per Windows, Mac e Linux.',
+    ),
+    (
+      Icons.storefront_rounded,
+      'eCommerce',
+      'Negozi online e vendita sui marketplace.',
+    ),
   ];
 
   @override
@@ -1164,7 +1892,10 @@ class _Mestiere extends StatelessWidget {
     child: Entrata(
       child: Container(
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(26), color: inchiostro),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(26),
+          color: inchiostro,
+        ),
         child: FondoGriglia(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
@@ -1179,7 +1910,10 @@ class _Mestiere extends StatelessWidget {
                       const TextSpan(text: 'Faccio siti, app e '),
                       TextSpan(
                         text: 'negozi online',
-                        style: stileTitolo(26, colore: const Color(0xFF8CC6F7)).copyWith(fontStyle: FontStyle.italic),
+                        style: stileTitolo(
+                          26,
+                          colore: const Color(0xFF8CC6F7),
+                        ).copyWith(fontStyle: FontStyle.italic),
                       ),
                     ],
                   ),
@@ -1188,7 +1922,12 @@ class _Mestiere extends StatelessWidget {
                 const SizedBox(height: 8),
                 const Text(
                   'Il web è da sempre la mia più grande passione e oggi è il mio lavoro a tempo pieno.',
-                  style: TextStyle(color: grigio300, fontSize: 13.5, height: 1.45, fontWeight: FontWeight.w500),
+                  style: TextStyle(
+                    color: grigio300,
+                    fontSize: 13.5,
+                    height: 1.45,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 GridView.count(
@@ -1208,7 +1947,9 @@ class _Mestiere extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: bianco.withValues(alpha: .06),
                             borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: bianco.withValues(alpha: .1)),
+                            border: Border.all(
+                              color: bianco.withValues(alpha: .1),
+                            ),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1217,7 +1958,9 @@ class _Mestiere extends StatelessWidget {
                                 width: 38,
                                 height: 38,
                                 decoration: BoxDecoration(
-                                  gradient: const LinearGradient(colors: [accento, accentoScuro]),
+                                  gradient: const LinearGradient(
+                                    colors: [accento, accentoScuro],
+                                  ),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Icon(s.$1, color: bianco, size: 20),
@@ -1237,7 +1980,11 @@ class _Mestiere extends StatelessWidget {
                                 child: Text(
                                   s.$3,
                                   overflow: TextOverflow.fade,
-                                  style: const TextStyle(color: grigio300, fontSize: 12, height: 1.35),
+                                  style: const TextStyle(
+                                    color: grigio300,
+                                    fontSize: 12,
+                                    height: 1.35,
+                                  ),
                                 ),
                               ),
                             ],
@@ -1252,13 +1999,20 @@ class _Mestiere extends StatelessWidget {
                   child: Container(
                     height: 50,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(color: sole, borderRadius: BorderRadius.circular(14)),
+                    decoration: BoxDecoration(
+                      color: sole,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
                           'Scrivimi',
-                          style: TextStyle(color: inchiostro, fontWeight: FontWeight.w900, fontSize: 15.5),
+                          style: TextStyle(
+                            color: inchiostro,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 15.5,
+                          ),
                         ),
                         SizedBox(width: 8),
                         Icon(Icons.send_rounded, color: inchiostro, size: 19),
@@ -1283,7 +2037,10 @@ class _Sostieni extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 30, 16, 0),
     child: Premibile(
-      onTap: () => apriLink(context, archivio.catalogo?.dona ?? 'https://pietrodefilippis.it/donazione/'),
+      onTap: () => apriLink(
+        context,
+        archivio.catalogo?.dona ?? 'https://pietrodefilippis.it/donazione/',
+      ),
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
@@ -1293,7 +2050,13 @@ class _Sostieni extends StatelessWidget {
             colors: [Color(0xFFFFD36B), Color(0xFFF59E0B)],
           ),
           borderRadius: BorderRadius.circular(24),
-          boxShadow: const [BoxShadow(color: Color(0x40F59E0B), blurRadius: 20, offset: Offset(0, 8))],
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x40F59E0B),
+              blurRadius: 20,
+              offset: Offset(0, 8),
+            ),
+          ],
         ),
         child: Row(
           children: [
@@ -1305,7 +2068,12 @@ class _Sostieni extends StatelessWidget {
                   const SizedBox(height: 6),
                   const Text(
                     'Blog, plugin e app sono gratis e senza pubblicità. Se ti sono utili, un caffè mi aiuta a continuare.',
-                    style: TextStyle(color: Color(0xFF5A3B00), fontSize: 13, height: 1.4, fontWeight: FontWeight.w500),
+                    style: TextStyle(
+                      color: Color(0xFF5A3B00),
+                      fontSize: 13,
+                      height: 1.4,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ],
               ),
@@ -1314,7 +2082,10 @@ class _Sostieni extends StatelessWidget {
             Container(
               width: 56,
               height: 56,
-              decoration: const BoxDecoration(color: inchiostro, shape: BoxShape.circle),
+              decoration: const BoxDecoration(
+                color: inchiostro,
+                shape: BoxShape.circle,
+              ),
               child: const Icon(Icons.coffee_rounded, color: sole, size: 28),
             ),
           ],
@@ -1343,7 +2114,7 @@ class _Social extends StatelessWidget {
             for (final s in social)
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
                   child: Premibile(
                     onTap: () => apriLink(context, s.$3),
                     child: Container(
@@ -1351,16 +2122,34 @@ class _Social extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: bianco,
                         borderRadius: BorderRadius.circular(18),
-                        boxShadow: const [BoxShadow(color: Color(0x0F0B1424), blurRadius: 12, offset: Offset(0, 4))],
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x0F0B1424),
+                            blurRadius: 12,
+                            offset: Offset(0, 4),
+                          ),
+                        ],
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(s.$1, color: s.$4, size: 28),
+                          iconaSocial(s, 26),
                           const SizedBox(height: 6),
-                          Text(
-                            s.$2,
-                            style: const TextStyle(color: testoPieno, fontSize: 11.5, fontWeight: FontWeight.w700),
+                          // cinque in fila: il nome si rimpicciolisce se non ci sta, mai a capo
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                s.$2,
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  color: testoPieno,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -1375,7 +2164,10 @@ class _Social extends StatelessWidget {
           child: TextButton.icon(
             onPressed: () => apriLink(context, 'https://pietrodefilippis.it'),
             icon: const Icon(Icons.language_rounded, size: 18),
-            label: const Text('pietrodefilippis.it', style: TextStyle(fontWeight: FontWeight.w800)),
+            label: const Text(
+              'pietrodefilippis.it',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
           ),
         ),
       ],

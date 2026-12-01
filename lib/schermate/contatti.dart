@@ -6,7 +6,7 @@ import '../dati/api.dart';
 import '../dati/archivio.dart';
 import '../tema.dart';
 import 'comuni.dart';
-import 'inizio.dart' show social;
+import 'inizio.dart' show social, iconaSocial;
 
 /// Argomento e inizio del messaggio da mettere nel modulo (es. «Contattami» dalla scheda di un plugin).
 final bozzaContatto = ValueNotifier<(String, String)?>(null);
@@ -114,11 +114,18 @@ class _SchedaContattiState extends State<SchedaContatti> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Scrivimi', style: stileTitolo(32, colore: bianco)),
+                          Text(
+                            'Scrivimi',
+                            style: stileTitolo(32, colore: bianco),
+                          ),
                           const SizedBox(height: 6),
                           const Text(
                             'Un sito, un plugin, un\'app o solo due parole su un articolo: rispondo io, di solito entro un giorno.',
-                            style: TextStyle(color: grigio300, fontSize: 13.5, height: 1.4),
+                            style: TextStyle(
+                              color: grigio300,
+                              fontSize: 13.5,
+                              height: 1.4,
+                            ),
                           ),
                         ],
                       ),
@@ -130,7 +137,12 @@ class _SchedaContattiState extends State<SchedaContatti> {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(color: sole, width: 3),
-                        boxShadow: [BoxShadow(color: sole.withValues(alpha: .35), blurRadius: 20)],
+                        boxShadow: [
+                          BoxShadow(
+                            color: sole.withValues(alpha: .35),
+                            blurRadius: 20,
+                          ),
+                        ],
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: Image.asset(
@@ -155,7 +167,9 @@ class _SchedaContattiState extends State<SchedaContatti> {
                 opacity: a,
                 child: ScaleTransition(scale: a, child: c),
               ),
-              child: _inviato ? _Inviato(onAltro: () => setState(() => _inviato = false)) : _moduloWidget(),
+              child: _inviato
+                  ? _Inviato(onAltro: () => setState(() => _inviato = false))
+                  : _moduloWidget(),
             ),
           ),
         ),
@@ -172,8 +186,11 @@ class _SchedaContattiState extends State<SchedaContatti> {
                         onTap: () => apriLink(context, s.$3),
                         child: Container(
                           height: 54,
-                          decoration: BoxDecoration(color: bianco, borderRadius: BorderRadius.circular(16)),
-                          child: Icon(s.$1, color: s.$4, size: 26, semanticLabel: s.$2),
+                          decoration: BoxDecoration(
+                            color: bianco,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Center(child: iconaSocial(s, 26)),
                         ),
                       ),
                     ),
@@ -193,7 +210,9 @@ class _SchedaContattiState extends State<SchedaContatti> {
             ),
           ),
         ),
-        SliverToBoxAdapter(child: SizedBox(height: MediaQuery.of(context).padding.bottom + 16)),
+        SliverToBoxAdapter(
+          child: SizedBox(height: MediaQuery.of(context).padding.bottom + 16),
+        ),
       ],
     );
   }
@@ -204,7 +223,13 @@ class _SchedaContattiState extends State<SchedaContatti> {
     decoration: BoxDecoration(
       color: bianco,
       borderRadius: BorderRadius.circular(24),
-      boxShadow: const [BoxShadow(color: Color(0x0F0B1424), blurRadius: 16, offset: Offset(0, 6))],
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x0F0B1424),
+          blurRadius: 16,
+          offset: Offset(0, 6),
+        ),
+      ],
     ),
     child: Form(
       key: _modulo,
@@ -222,9 +247,16 @@ class _SchedaContattiState extends State<SchedaContatti> {
                   onTap: () => setState(() => _argomento = a),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 13,
+                      vertical: 9,
+                    ),
                     decoration: BoxDecoration(
-                      gradient: _argomento == a ? const LinearGradient(colors: [accento, accentoScuro]) : null,
+                      gradient: _argomento == a
+                          ? const LinearGradient(
+                              colors: [accento, accentoScuro],
+                            )
+                          : null,
                       color: _argomento == a ? null : grigio100,
                       borderRadius: BorderRadius.circular(20),
                     ),
@@ -245,16 +277,24 @@ class _SchedaContattiState extends State<SchedaContatti> {
             controller: _nome,
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(labelText: 'Nome e cognome', prefixIcon: Icon(Icons.person_rounded)),
-            validator: (v) => (v ?? '').trim().length < 2 ? 'Scrivi il tuo nome' : null,
+            decoration: const InputDecoration(
+              labelText: 'Nome e cognome',
+              prefixIcon: Icon(Icons.person_rounded),
+            ),
+            validator: (v) =>
+                (v ?? '').trim().length < 2 ? 'Scrivi il tuo nome' : null,
           ),
           const SizedBox(height: 12),
           TextFormField(
             controller: _email,
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.alternate_email_rounded)),
-            validator: (v) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch((v ?? '').trim())
+            decoration: const InputDecoration(
+              labelText: 'Email',
+              prefixIcon: Icon(Icons.alternate_email_rounded),
+            ),
+            validator: (v) =>
+                RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch((v ?? '').trim())
                 ? null
                 : 'Controlla l\'indirizzo email',
           ),
@@ -280,14 +320,24 @@ class _SchedaContattiState extends State<SchedaContatti> {
               alignLabelWithHint: true,
               hintText: 'Raccontami cosa ti serve: più dettagli mi dai, più precisa sarà la risposta.',
             ),
-            validator: (v) => (v ?? '').trim().length < 10 ? 'Scrivi qualcosa in più' : null,
+            validator: (v) =>
+                (v ?? '').trim().length < 10 ? 'Scrivi qualcosa in più' : null,
           ),
           const SizedBox(height: 8),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 200),
             child: _invio
-                ? const SizedBox(height: 50, child: Center(child: CircularProgressIndicator(strokeWidth: 3)))
-                : BottoneTk(testo: 'Invia il messaggio', icona: Icons.send_rounded, onTap: _invia),
+                ? const SizedBox(
+                    height: 50,
+                    child: Center(
+                      child: CircularProgressIndicator(strokeWidth: 3),
+                    ),
+                  )
+                : BottoneTk(
+                    testo: 'Invia il messaggio',
+                    icona: Icons.send_rounded,
+                    onTap: _invia,
+                  ),
           ),
         ],
       ),
@@ -305,7 +355,10 @@ class _Inviato extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     key: const ValueKey('inviato'),
     padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
-    decoration: BoxDecoration(color: bianco, borderRadius: BorderRadius.circular(24)),
+    decoration: BoxDecoration(
+      color: bianco,
+      borderRadius: BorderRadius.circular(24),
+    ),
     child: Column(
       children: [
         TweenAnimationBuilder<double>(
@@ -331,7 +384,12 @@ class _Inviato extends StatelessWidget {
           style: TextStyle(color: testoMuto, height: 1.4),
         ),
         const SizedBox(height: 18),
-        BottoneTk(testo: 'Scrivi un altro messaggio', icona: Icons.edit_rounded, chiaro: true, onTap: onAltro),
+        BottoneTk(
+          testo: 'Scrivi un altro messaggio',
+          icona: Icons.edit_rounded,
+          chiaro: true,
+          onTap: onAltro,
+        ),
       ],
     ),
   );

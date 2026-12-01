@@ -124,7 +124,7 @@ void main() {
       await _scatta(t, const SchermataHome(), nome);
     }
     // Inizio più in basso: app su Google Play, argomenti, di mestiere
-    for (final giu in [700, 1500, 2300, 3100, 3900]) {
+    for (final giu in [700, 1500, 2300, 3100, 3900, 6000]) {
       schedaAttiva.value = 0;
       await _scatta(
         t,
