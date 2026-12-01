@@ -1,6 +1,7 @@
 // Scheda «Inizio»: chi sono, numeri del sito che contano da soli, app su Google Play, ultimo articolo, carosello
 // «da leggere», triburba, i tre argomenti del blog, assaggio della vetrina, di mestiere, invito alle notifiche, caffè e social.
 // Stesse sezioni della home del sito (pd-home.php).
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -878,6 +879,150 @@ class _PittorePlay extends CustomPainter {
 
 /// «Le mie app sono su Google Play» (come la scena «store» del sito): tessere delle app, verdi quelle già su Play.
 /// La chat con l'AI, come la sezione «Non cercare. Chiedi.» del sito: le domande aprono la chat con la risposta.
+/// Zone accese di triburba come sul sito (pd-triburba.js, 27/11/2026): una sola riga con quelle che ci stanno,
+/// ogni 6 secondi una si chiude e al suo posto se ne apre un'altra che entra nello stesso spazio.
+class _ZoneAlternate extends StatefulWidget {
+  const _ZoneAlternate(this.zone);
+  final List<(String, Color)> zone;
+  @override
+  State<_ZoneAlternate> createState() => _ZoneAlternateState();
+}
+
+class _ZoneAlternateState extends State<_ZoneAlternate> {
+  static const _spazio = 7.0;
+  static const _stile = TextStyle(
+    color: bianco,
+    fontSize: 12.5,
+    fontWeight: FontWeight.w700,
+  );
+  final _caso = math.Random();
+  List<int> _visibili = [];
+  double _larghezza = 0;
+  int _prossima = 0; // da qui si cerca la prossima zona da accendere, a giro
+  Timer? _giro;
+
+  @override
+  void initState() {
+    super.initState();
+    _giro = Timer.periodic(const Duration(seconds: 6), (_) => _scambia());
+  }
+
+  @override
+  void dispose() {
+    _giro?.cancel();
+    super.dispose();
+  }
+
+  // larghezza di una pastiglia: bordo + margini + pallino + spazio + nome
+  double _lato(int i) {
+    final tp = TextPainter(
+      text: TextSpan(text: widget.zone[i].$1, style: _stile),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    return 2 + 9 + 8 + 6 + tp.width + 11 + 1;
+  }
+
+  double _occupato(List<int> l) =>
+      l.fold(0.0, (s, i) => s + _lato(i)) + _spazio * math.max(0, l.length - 1);
+
+  void _riempi(double larghezza) {
+    _larghezza = larghezza;
+    final l = <int>[];
+    for (var i = 0; i < widget.zone.length; i++) {
+      if (_occupato([...l, i]) <= larghezza) l.add(i);
+    }
+    _visibili = l;
+    _prossima = l.isEmpty ? 0 : (l.last + 1) % widget.zone.length;
+  }
+
+  void _scambia() {
+    if (!mounted ||
+        _visibili.isEmpty ||
+        widget.zone.length <= _visibili.length) {
+      return;
+    }
+    final posto = _caso.nextInt(_visibili.length);
+    // la prima zona spenta, a giro, che entra al posto di quella che si chiude
+    for (var k = 0; k < widget.zone.length; k++) {
+      final c = (_prossima + k) % widget.zone.length;
+      if (_visibili.contains(c)) continue;
+      final prova = [..._visibili]..[posto] = c;
+      if (_occupato(prova) <= _larghezza) {
+        setState(() => _visibili = prova);
+        _prossima = (c + 1) % widget.zone.length;
+        return;
+      }
+    }
+  }
+
+  Widget _pastiglia(int i) {
+    final z = widget.zone[i];
+    return Container(
+      key: ValueKey(i),
+      padding: const EdgeInsets.fromLTRB(9, 5, 11, 5),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        color: Colors.white.withValues(alpha: .07),
+        border: Border.all(color: z.$2.withValues(alpha: .55)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: z.$2,
+              boxShadow: [BoxShadow(color: z.$2, blurRadius: 6)],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(z.$1, maxLines: 1, softWrap: false, style: _stile),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, vincoli) {
+      if (_visibili.isEmpty || (vincoli.maxWidth - _larghezza).abs() > .5) {
+        _riempi(vincoli.maxWidth);
+      }
+      return SizedBox(
+        height: 30,
+        child: Row(
+          children: [
+            for (var p = 0; p < _visibili.length; p++) ...[
+              if (p > 0) const SizedBox(width: _spazio),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 450),
+                switchInCurve: Curves.easeOutBack,
+                switchOutCurve: Curves.easeIn,
+                transitionBuilder: (figlio, anim) => FadeTransition(
+                  opacity: anim,
+                  child: ScaleTransition(
+                    scale: Tween(begin: .6, end: 1.0).animate(anim),
+                    child: figlio,
+                  ),
+                ),
+                layoutBuilder: (attuale, precedenti) => Stack(
+                  alignment: Alignment.centerLeft,
+                  children: [...precedenti, ?attuale],
+                ),
+                child: _pastiglia(_visibili[p]),
+              ),
+            ],
+          ],
+        ),
+      );
+    },
+  );
+}
+
 /// «Ho creato triburba, il social dei quartieri.» come la sezione della home del sito (pd-triburba.php):
 /// numeri e zone accese chiesti dal vivo a triburba (stessa fonte del sito, /api/zone-accese), pastiglie
 /// colorate delle zone, Iscriviti gratis e Scopri come funziona. Senza rete restano testo e bottoni.
@@ -1038,6 +1183,7 @@ class _TriburbaState extends State<_Triburba> {
                 if (_numeri != null) ...[
                   const SizedBox(height: 18),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _numero(
                         _numeri![0],
@@ -1050,48 +1196,7 @@ class _TriburbaState extends State<_Triburba> {
                 ],
                 if (_zone.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 7,
-                    runSpacing: 7,
-                    children: [
-                      for (final z in _zone.take(12))
-                        Container(
-                          padding: const EdgeInsets.fromLTRB(9, 5, 11, 5),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(999),
-                            color: Colors.white.withValues(alpha: .07),
-                            border: Border.all(
-                              color: z.$2.withValues(alpha: .55),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: z.$2,
-                                  boxShadow: [
-                                    BoxShadow(color: z.$2, blurRadius: 6),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                z.$1,
-                                style: const TextStyle(
-                                  color: bianco,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
+                  _ZoneAlternate(_zone),
                 ],
                 const SizedBox(height: 18),
                 Material(
