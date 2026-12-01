@@ -23,6 +23,13 @@ import 'vetrina.dart';
 // quinto campo: immagine al posto dell'icona (triburba ha il suo emblema, lo stesso del sito)
 const social = <(IconData, String, String, Color, String?)>[
   (
+    Icons.groups_rounded,
+    'triburba',
+    'https://triburba.it/u/pietro.de.filippis',
+    Color(0xFF2093EC),
+    'assets/img/triburba.png',
+  ),
+  (
     Icons.facebook_rounded,
     'Facebook',
     'https://www.facebook.com/pietrodefilippis.pagina',
@@ -49,13 +56,6 @@ const social = <(IconData, String, String, Color, String?)>[
     'https://t.me/pietrodefilippisit',
     Color(0xFF229ED9),
     null,
-  ),
-  (
-    Icons.groups_rounded,
-    'triburba',
-    'https://triburba.it/u/pietro.de.filippis',
-    Color(0xFF2093EC),
-    'assets/img/triburba.png',
   ),
 ];
 
