@@ -48,8 +48,9 @@ Future<void> _inizializza(String versione) async {
   await preparaNotifiche();
 }
 
-/// Benvenuto, statistiche (solo col consenso) e invito al caffè: tutte le funzioni sono per tutti.
+/// Benvenuto e statistiche (solo col consenso). Niente «Offrimi un caffè»: è l'app del sito di Pietro.
 Future<String> _avviaLicenza() async {
+  senzaCaffe = true;
   try {
     final info = await PackageInfo.fromPlatform();
     final lic = Licenza(slug: 'tk-pietro', versione: info.version);
