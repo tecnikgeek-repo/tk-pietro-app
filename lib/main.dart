@@ -95,7 +95,7 @@ class AppPietro extends StatelessWidget {
       builder: (_, figlio) => GestureDetector(
         behavior: HitTestBehavior.translucent,
         onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        child: figlio,
+        child: ColonnaTablet(child: figlio),
       ),
       theme: base.copyWith(
         scaffoldBackgroundColor: carta,

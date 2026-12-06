@@ -2,7 +2,7 @@
 description: "tk-pietro per Android e iPhone: articoli, plugin, app e programmi di pietrodefilippis.it, software libero AGPL-3.0."
 publish_to: 'none'
 
-version: 1.0.31+36
+version: 1.0.32+37
 
 environment:
   sdk: ^3.13.4
