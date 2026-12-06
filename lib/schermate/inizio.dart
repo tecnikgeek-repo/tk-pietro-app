@@ -707,7 +707,7 @@ class _CaroselloState extends State<_Carosello> {
   );
 }
 
-/// App per telefono e programmi in tessere colorate che scorrono.
+/// App per telefono e programmi con le stesse card della vetrina (e del sito): copertina, icona, nome, testo.
 class _StrisciaApp extends StatelessWidget {
   const _StrisciaApp(this.c);
 
@@ -721,75 +721,29 @@ class _StrisciaApp extends StatelessWidget {
       ...c.gruppo('software'),
     ];
     return SizedBox(
-      height: 150,
+      height: 290,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
         itemCount: voci.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        separatorBuilder: (_, _) => const SizedBox(width: 14),
         itemBuilder: (context, i) {
           final s = voci[i];
-          final (c1, c2) = coloriScena(s.gruppo);
           return Entrata(
             ritardo: i,
-            child: Premibile(
-              onTap: () => apriSchedaProgramma(context, s),
-              child: Container(
-                width: 132,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [c1, c2],
-                  ),
-                  borderRadius: BorderRadius.circular(22),
-                  boxShadow: [
-                    BoxShadow(
-                      color: c2.withValues(alpha: .35),
-                      blurRadius: 14,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: bianco.withValues(alpha: .22),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: iconaOEmoji(s.emoji, s.icona, 44, raggio: 14),
-                    ),
-                    const Spacer(),
-                    Text(
-                      s.nome,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: bianco,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 14.5,
-                      ),
-                    ),
-                    Text(
-                      s.gruppo == 'software'
-                          ? s.disponibili.join(' · ')
-                          : etichettaTipo(s.gruppo),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: bianco.withValues(alpha: .8),
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
+            child: SizedBox(
+              width: 220,
+              child: CardVetrina(
+                emoji: s.emoji,
+                icona: s.icona,
+                copertina: s.copertina,
+                nome: s.nome,
+                testo: s.corta,
+                scena: s.gruppo,
+                pillola: etichettaTipo(s.gruppo),
+                installazioni: s.installazioni,
+                piede: s.versione.isNotEmpty ? 'v${s.versione}' : s.disponibili.join(' · '),
+                onTap: () => apriSchedaProgramma(context, s),
               ),
             ),
           );
@@ -837,8 +791,8 @@ const paginaAppStore =
     'https://apps.apple.com/it/developer/pietro-de-filippis/id1178454007';
 
 /// Logo di Google Play in quattro spicchi (disegnato qui, come sul sito).
-class _LogoPlay extends StatelessWidget {
-  const _LogoPlay();
+class LogoPlay extends StatelessWidget {
+  const LogoPlay({super.key});
 
   @override
   Widget build(BuildContext context) =>
@@ -1579,7 +1533,7 @@ class _Store extends StatelessWidget {
                     children: [
                       Expanded(
                         child: _Bollo(
-                          logo: const _LogoPlay(),
+                          logo: const LogoPlay(),
                           sopra: 'Disponibili su',
                           nome: 'Google Play',
                           onTap: () => apriLink(context, paginaPlay),

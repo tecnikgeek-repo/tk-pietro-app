@@ -146,6 +146,8 @@ class Plugin {
     this.contributo,
     this.tema = false,
     this.wow = '',
+    this.copertina = '',
+    this.icona = '',
   });
 
   final String slug, nome, tipo, emoji, categoria, corta, desc, sblocca, versione, scheda, scarica, contatta;
@@ -158,6 +160,12 @@ class Plugin {
 
   /// contenuto.json della scheda wouuu del sito (vuoto se non c'è): copertina, funzioni, schermate, video, guida.
   final String wow;
+
+  /// Copertina della card della vetrina del sito (vuota se manca).
+  final String copertina;
+
+  /// Icona a colori del plugin (la stessa del sito), vuota se manca → emoji.
+  final String icona;
 
   /// Colore della scena: i temi hanno il loro.
   String get scena => tema ? 'tema' : tipo;
@@ -183,6 +191,8 @@ class Plugin {
       contributo: c == null ? null : (_i(c['annuale']), _i(c['lifetime'])),
       tema: tema,
       wow: _s(j['wow']),
+      copertina: _s(j['copertina']),
+      icona: _s(j['icona']),
     );
   }
 }
@@ -207,6 +217,7 @@ class Programma {
     this.icona = '',
     this.wow = '',
     this.pagina = '',
+    this.copertina = '',
   });
 
   final String slug, nome, gruppo, emoji, corta, cosa, versione, codice;
@@ -216,6 +227,9 @@ class Programma {
 
   /// contenuto.json della scheda wouuu e pagina della scheda sul sito (vuoti se non ci sono).
   final String wow, pagina;
+
+  /// Copertina della card della vetrina del sito: telefono con la schermata o finestra, nel colore del prodotto.
+  final String copertina;
 
   /// Link di Google Play (vuoto finché l'app non è pubblicata lì) e dell'App Store.
   final String play, ios;
@@ -253,6 +267,7 @@ class Programma {
     icona: _s(j['icona']),
     wow: _s(j['wow']),
     pagina: _s(j['pagina']),
+    copertina: _s(j['copertina']),
   );
 }
 

@@ -12,6 +12,7 @@ import '../tema.dart';
 import 'comuni.dart';
 import 'contatti.dart';
 import 'home.dart';
+import 'inizio.dart' show LogoPlay;
 import 'scheda_wow.dart';
 import 'vetrina.dart';
 
@@ -93,11 +94,15 @@ class _Pagina extends StatelessWidget {
     required this.corpo,
     this.azioni = const [],
     this.icona = '',
+    this.copertina = '',
     this.wow,
     this.attesa = false,
   });
 
   final String emoji, nome, scena, pillola, icona;
+
+  /// Copertina della card del sito (telefono con la schermata, finestra o simbolo), sopra la scena colorata.
+  final String copertina;
 
   /// Scheda wouuu: colore, icona e frase del prodotto. [attesa] = si sta ancora scaricando (testata neutra).
   final SchedaWow? wow;
@@ -128,6 +133,8 @@ class _Pagina extends StatelessWidget {
                     Positioned.fill(
                       child: ClipRRect(borderRadius: BorderRadius.zero, child: ScenaAnimata(c1, c2)),
                     ),
+                    // la stessa copertina della card del sito, allineata a destra (il telefono resta intero)
+                    if (copertina.isNotEmpty) Positioned.fill(child: CopertinaSito(copertina)),
                     Positioned(
                       top: cima + 8,
                       left: 8,
@@ -135,7 +142,7 @@ class _Pagina extends StatelessWidget {
                     ),
                     Positioned(
                       top: cima + 16,
-                      right: 16,
+                      left: 64,
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                         decoration: BoxDecoration(color: bianco, borderRadius: BorderRadius.circular(20)),
@@ -200,6 +207,45 @@ class _Pagina extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Bollo nero «Disponibile su Google Play / App Store»: porta direttamente alla pagina dell'app nello store.
+class _BolloStore extends StatelessWidget {
+  const _BolloStore({required this.apple, required this.onTap});
+
+  final bool apple;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Premibile(
+    onTap: onTap,
+    child: Container(
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(14)),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (apple) const Icon(Icons.apple, color: bianco, size: 30) else const LogoPlay(),
+          const SizedBox(width: 10),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                apple ? 'Scarica su' : 'Disponibile su',
+                style: const TextStyle(color: grigio300, fontSize: 11, fontWeight: FontWeight.w600, height: 1.1),
+              ),
+              Text(
+                apple ? 'App Store' : 'Google Play',
+                style: const TextStyle(color: bianco, fontSize: 20, fontWeight: FontWeight.w800, height: 1.15),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _Dato extends StatelessWidget {
@@ -315,9 +361,11 @@ class _SchedaPlugin extends StatelessWidget {
     final soloPro = p.tipo == 'solo-pro';
     return _Pagina(
       emoji: p.emoji,
+      icona: p.icona,
       nome: p.nome,
       scena: p.scena,
       pillola: etichettaTipo(p.tipo),
+      copertina: p.copertina,
       wow: w,
       attesa: attesa,
       dati: [
@@ -524,8 +572,15 @@ class _SchedaProgramma extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = s.scarica;
+    final android = defaultTargetPlatform == TargetPlatform.android;
+    final iphone = defaultTargetPlatform == TargetPlatform.iOS;
     final azioni = <Widget>[
-      if (d['android'] != null && defaultTargetPlatform == TargetPlatform.android)
+      // app: il bollo dello store del telefono, che apre direttamente la pagina dell'app
+      if (android && s.play.isNotEmpty)
+        _BolloStore(apple: false, onTap: () => apriLink(context, s.play))
+      else if (iphone && s.ios.isNotEmpty)
+        _BolloStore(apple: true, onTap: () => apriLink(context, s.ios))
+      else if (d['android'] != null && android)
         BottoneTk(
           testo: 'Scarica per Android',
           icona: Icons.android_rounded,
@@ -537,7 +592,11 @@ class _SchedaProgramma extends StatelessWidget {
         BottoneTk(testo: 'Mac', icona: Icons.laptop_mac_rounded, onTap: () => apriLink(context, d['mac']!)),
       if (d['link'] != null)
         BottoneTk(testo: 'Scarica', icona: Icons.download_rounded, onTap: () => apriLink(context, d['link']!)),
-      if (d.isEmpty || (d.length == 1 && d['android'] != null && defaultTargetPlatform != TargetPlatform.android))
+      if (d.isEmpty ||
+          (s.gruppo != 'software' &&
+              d['link'] == null &&
+              !(android && (s.play.isNotEmpty || d['android'] != null)) &&
+              !(iphone && s.ios.isNotEmpty)))
         BottoneTk(
           testo: 'Contattami',
           icona: Icons.mail_rounded,
@@ -550,6 +609,7 @@ class _SchedaProgramma extends StatelessWidget {
       nome: s.nome,
       scena: s.gruppo,
       pillola: s.codice.isNotEmpty ? 'Gratis · software libero' : etichettaTipo(s.gruppo),
+      copertina: s.copertina,
       wow: w,
       attesa: attesa,
       dati: [

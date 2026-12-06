@@ -52,6 +52,8 @@ class _SchedaVetrinaState extends State<SchedaVetrina> {
                 pillola: etichettaTipo(p.tipo),
                 installazioni: p.installazioni,
                 piede: p.versione.isEmpty ? p.categoria : 'v${p.versione}',
+                icona: p.icona,
+                copertina: p.copertina,
                 onTap: () => apriSchedaPlugin(context, p),
               ),
             );
@@ -69,6 +71,7 @@ class _SchedaVetrinaState extends State<SchedaVetrina> {
                 pillola: 'Gratis',
                 installazioni: s.installazioni,
                 piede: s.versione.isNotEmpty ? 'v${s.versione}' : s.disponibili.join(' · '),
+                copertina: s.copertina,
                 onTap: () => apriSchedaProgramma(context, s),
               ),
             );
@@ -312,9 +315,13 @@ class CardVetrina extends StatelessWidget {
     required this.piede,
     required this.onTap,
     this.icona = '',
+    this.copertina = '',
   });
 
   final String emoji, nome, testo, scena, pillola, piede, icona;
+
+  /// Copertina della card del sito (vuota se manca → resta la scena colorata).
+  final String copertina;
   final int installazioni;
   final VoidCallback onTap;
 
@@ -339,9 +346,10 @@ class CardVetrina extends StatelessWidget {
                 clipBehavior: Clip.none,
                 children: [
                   Positioned.fill(child: ScenaAnimata(c1, c2)),
+                  if (copertina.isNotEmpty) Positioned.fill(child: CopertinaSito(copertina)),
                   Positioned(
                     top: 10,
-                    right: 10,
+                    left: 10,
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
@@ -354,7 +362,11 @@ class CardVetrina extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Positioned(left: 14, bottom: -26, child: IconaFluttuante(emoji, icona: icona, lato: 58, colore: c2)),
+                  Positioned(
+                    left: 14,
+                    bottom: -26,
+                    child: IconaFluttuante(emoji, icona: icona, lato: 58, colore: c2),
+                  ),
                 ],
               ),
             ),
@@ -409,6 +421,29 @@ class CardVetrina extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Copertina della card del sito (telefono con la schermata, finestra o simbolo nel colore del prodotto), allineata a
+/// destra come sul sito. Finché arriva, o se non arriva, resta visibile la scena colorata che sta sotto.
+class CopertinaSito extends StatelessWidget {
+  const CopertinaSito(this.url, {super.key});
+
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    // ignore: invalid_use_of_visible_for_testing_member
+    final prova = immaginiDiProva?.call(url.split('?').first);
+    if (prova != null) return Image(image: prova, fit: BoxFit.cover, alignment: Alignment.centerRight);
+    return CachedNetworkImage(
+      imageUrl: url,
+      fit: BoxFit.cover,
+      alignment: Alignment.centerRight,
+      fadeInDuration: const Duration(milliseconds: 300),
+      placeholder: (_, _) => const SizedBox.shrink(),
+      errorWidget: (_, _, _) => const SizedBox.shrink(),
     );
   }
 }
@@ -491,7 +526,9 @@ class _PittoreScena extends CustomPainter {
 
 /// Icona originale dell'app (immagine del sito, ritagliata agli angoli); finché si scarica o se manca, l'emoji.
 Widget iconaOEmoji(String emoji, String icona, double lato, {double? raggio}) {
-  final testo = Center(child: Text(emoji, style: TextStyle(fontSize: lato * .5)));
+  final testo = Center(
+    child: Text(emoji, style: TextStyle(fontSize: lato * .5)),
+  );
   if (icona.isEmpty) return testo;
   // ignore: invalid_use_of_visible_for_testing_member
   final prova = immaginiDiProva?.call(icona.split('?').first);
@@ -548,7 +585,14 @@ class _IconaFluttuanteState extends State<IconaFluttuante> with SingleTickerProv
         borderRadius: BorderRadius.circular(widget.lato * .3),
         boxShadow: [BoxShadow(color: widget.colore.withValues(alpha: .35), blurRadius: 14, offset: const Offset(0, 6))],
       ),
-      child: iconaOEmoji(widget.emoji, widget.icona, widget.lato),
+      // bordino bianco attorno all'icona, come sulle card del sito
+      padding: EdgeInsets.all(widget.icona.isEmpty ? 0 : widget.lato * .05),
+      child: iconaOEmoji(
+        widget.emoji,
+        widget.icona,
+        widget.icona.isEmpty ? widget.lato : widget.lato * .9,
+        raggio: widget.lato * .26,
+      ),
     ),
   );
 }
