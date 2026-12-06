@@ -12,6 +12,7 @@ import '../tema.dart';
 import 'comuni.dart';
 import 'contatti.dart';
 import 'home.dart';
+import 'scheda_wow.dart';
 import 'vetrina.dart';
 
 Route<void> _gira(Widget pagina) => PageRouteBuilder<void>(
@@ -34,8 +35,44 @@ Route<void> _gira(Widget pagina) => PageRouteBuilder<void>(
   },
 );
 
-void apriSchedaPlugin(BuildContext context, Plugin p) => Navigator.of(context).push(_gira(_SchedaPlugin(p)));
-void apriSchedaProgramma(BuildContext context, Programma s) => Navigator.of(context).push(_gira(_SchedaProgramma(s)));
+void apriSchedaPlugin(BuildContext context, Plugin p) =>
+    Navigator.of(context).push(_gira(_ConWow(p.wow, (w, attesa) => _SchedaPlugin(p, w, attesa))));
+void apriSchedaProgramma(BuildContext context, Programma s) =>
+    Navigator.of(context).push(_gira(_ConWow(s.wow, (w, attesa) => _SchedaProgramma(s, w, attesa))));
+
+/// Scarica la scheda wouuu (contenuto.json del sito) e ridisegna la pagina quando arriva.
+/// Se non c'è o non si legge, resta la scheda di prima.
+class _ConWow extends StatefulWidget {
+  const _ConWow(this.url, this.pagina);
+
+  final String url;
+  final Widget Function(SchedaWow? w, bool attesa) pagina;
+
+  @override
+  State<_ConWow> createState() => _ConWowState();
+}
+
+class _ConWowState extends State<_ConWow> {
+  late SchedaWow? _w = wowInMemoria(widget.url);
+  late bool _attesa = _w == null && widget.url.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_attesa) {
+      caricaWow(widget.url).then((w) {
+        if (!mounted) return;
+        setState(() {
+          _w = w;
+          _attesa = false;
+        });
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.pagina(_w, _attesa);
+}
 
 /// Porta alla scheda «Scrivimi» con argomento e inizio del messaggio già scritti.
 void scrivimiDi(BuildContext context, String argomento, String messaggio) {
@@ -56,16 +93,24 @@ class _Pagina extends StatelessWidget {
     required this.corpo,
     this.azioni = const [],
     this.icona = '',
+    this.wow,
+    this.attesa = false,
   });
 
   final String emoji, nome, scena, pillola, icona;
+
+  /// Scheda wouuu: colore, icona e frase del prodotto. [attesa] = si sta ancora scaricando (testata neutra).
+  final SchedaWow? wow;
+  final bool attesa;
   final List<(String, String, bool)> dati; // valore, etichetta, vivo
   final List<Widget> corpo;
   final List<Widget> azioni;
 
   @override
   Widget build(BuildContext context) {
-    final (c1, c2) = coloriScena(scena);
+    final w = wow;
+    final (c1, c2) = w != null ? (w.colore, w.scuro) : (attesa ? (inchiostro3, inchiostro) : coloriScena(scena));
+    final ico = (w != null && w.icona.isNotEmpty) ? w.icona : icona;
     final cima = MediaQuery.of(context).padding.top;
     final basso = MediaQuery.of(context).padding.bottom;
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -100,7 +145,11 @@ class _Pagina extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Positioned(left: 20, bottom: -44, child: IconaFluttuante(emoji, icona: icona, lato: 96, colore: c2)),
+                    Positioned(
+                      left: 20,
+                      bottom: -44,
+                      child: IconaFluttuante(emoji, icona: ico, lato: 96, colore: c2),
+                    ),
                   ],
                 ),
               ),
@@ -110,6 +159,7 @@ class _Pagina extends StatelessWidget {
               sliver: SliverList.list(
                 children: [
                   Text(nome, style: stileTitolo(30)),
+                  if (w != null && w.frase.isNotEmpty) FraseWow(w),
                   const SizedBox(height: 16),
                   // riquadri tutti alti uguali, anche se un'etichetta va a capo
                   IntrinsicHeight(
@@ -253,9 +303,11 @@ class _Elenco extends StatelessWidget {
 // ───────────────────────── plugin e temi ─────────────────────────
 
 class _SchedaPlugin extends StatelessWidget {
-  const _SchedaPlugin(this.p);
+  const _SchedaPlugin(this.p, this.w, this.attesa);
 
   final Plugin p;
+  final SchedaWow? w;
+  final bool attesa;
 
   @override
   Widget build(BuildContext context) {
@@ -266,6 +318,8 @@ class _SchedaPlugin extends StatelessWidget {
       nome: p.nome,
       scena: p.scena,
       pillola: etichettaTipo(p.tipo),
+      wow: w,
+      attesa: attesa,
       dati: [
         if (p.installazioni > 0) (numero(p.installazioni), 'installazioni attive', true),
         if (p.versione.isNotEmpty) ('v${p.versione}', 'versione', false),
@@ -273,8 +327,10 @@ class _SchedaPlugin extends StatelessWidget {
         if (p.tema) ('WordPress', 'tema', false),
       ].take(3).toList(),
       corpo: [
+        if (w != null) CopertinaWow(w!),
         _sezione('Cosa fa'),
         _paragrafo(p.desc.isNotEmpty ? p.desc : p.corta),
+        if (w != null) ...[FunzioniWow(w!), GiroWow(w!), const SizedBox(height: 8)],
         if (p.free.isNotEmpty)
           _Elenco(
             p.free,
@@ -290,14 +346,19 @@ class _SchedaPlugin extends StatelessWidget {
           _sezione('Ti interessa?'),
           _paragrafo('Questo $cosa lo preparo su misura: scrivimi cosa ti serve e ti spiego come lavorarci insieme.'),
         ],
-        _sezione('Come si installa'),
-        _Passi([
-          'Scarica lo ZIP qui sotto.',
-          p.tema
-              ? 'Nel tuo WordPress vai su Aspetto → Temi → Aggiungi nuovo → Carica tema.'
-              : 'Nel tuo WordPress vai su Plugin → Aggiungi nuovo → Carica plugin.',
-          'Scegli il file, installa e attiva: lo trovi nel menu a sinistra.',
-        ]),
+        if (w != null && w!.installa.isNotEmpty)
+          InstallaWow(w!)
+        else ...[
+          _sezione('Come si installa'),
+          _Passi([
+            'Scarica lo ZIP qui sotto.',
+            p.tema
+                ? 'Nel tuo WordPress vai su Aspetto → Temi → Aggiungi nuovo → Carica tema.'
+                : 'Nel tuo WordPress vai su Plugin → Aggiungi nuovo → Carica plugin.',
+            'Scegli il file, installa e attiva: lo trovi nel menu a sinistra.',
+          ]),
+        ],
+        if (w != null) ...[UsoWow(w!), FondoWow(w!)],
       ],
       azioni: [
         if (p.scarica.isNotEmpty)
@@ -370,7 +431,9 @@ class _ProSuRichiesta extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 3),
     child: Row(
       children: [
-        Expanded(child: Text(cosa, style: const TextStyle(color: grigio300, fontSize: 13.5))),
+        Expanded(
+          child: Text(cosa, style: const TextStyle(color: grigio300, fontSize: 13.5)),
+        ),
         Text(quanto, style: stileTitolo(17, colore: bianco)),
       ],
     ),
@@ -383,7 +446,11 @@ class _ProSuRichiesta extends StatelessWidget {
       margin: const EdgeInsets.only(top: 18),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [inchiostro, inchiostro3]),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [inchiostro, inchiostro3],
+        ),
         borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
@@ -448,9 +515,11 @@ class _ProSuRichiesta extends StatelessWidget {
 // ───────────────────────── programmi e app ─────────────────────────
 
 class _SchedaProgramma extends StatelessWidget {
-  const _SchedaProgramma(this.s);
+  const _SchedaProgramma(this.s, this.w, this.attesa);
 
   final Programma s;
+  final SchedaWow? w;
+  final bool attesa;
 
   @override
   Widget build(BuildContext context) {
@@ -481,15 +550,21 @@ class _SchedaProgramma extends StatelessWidget {
       nome: s.nome,
       scena: s.gruppo,
       pillola: s.codice.isNotEmpty ? 'Gratis · software libero' : etichettaTipo(s.gruppo),
+      wow: w,
+      attesa: attesa,
       dati: [
         if (s.installazioni > 0) (numero(s.installazioni), 'installazioni attive', true),
         if (s.versione.isNotEmpty) ('v${s.versione}', 'versione', false),
         (s.disponibili.join(' · '), s.inArrivo.isEmpty ? 'funziona su' : '${s.inArrivo.join(', ')} presto', false),
       ].take(3).toList(),
       corpo: [
+        if (w != null) CopertinaWow(w!),
         _sezione('Cosa fa'),
         _paragrafo(s.cosa.isNotEmpty ? s.cosa : s.corta),
-        if (s.punti.isNotEmpty)
+        if (w != null) ...[
+          FunzioniWow(w!),
+          GiroWow(w!),
+        ] else if (s.punti.isNotEmpty)
           _Elenco(s.punti, titolo: 'In breve', icona: Icons.check_rounded, colore: coloriScena(s.gruppo).$2),
         if (d['macIntel'] != null)
           Padding(
@@ -523,6 +598,7 @@ class _SchedaProgramma extends StatelessWidget {
             onTap: () => apriLink(context, s.codice),
           ),
         ],
+        if (w != null) ...[InstallaWow(w!), UsoWow(w!), FondoWow(w!)],
       ],
       // al massimo due pulsanti in fondo: Windows e Mac, oppure Android
       azioni: azioni.take(2).toList(),

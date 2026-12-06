@@ -145,6 +145,7 @@ class Plugin {
     this.contatta = '',
     this.contributo,
     this.tema = false,
+    this.wow = '',
   });
 
   final String slug, nome, tipo, emoji, categoria, corta, desc, sblocca, versione, scheda, scarica, contatta;
@@ -154,6 +155,9 @@ class Plugin {
   /// Contributo SUGGERITO per il Pro su 1 sito, solo come indicazione: (annuale, lifetime) in euro.
   final (int, int)? contributo;
   final bool tema;
+
+  /// contenuto.json della scheda wouuu del sito (vuoto se non c'è): copertina, funzioni, schermate, video, guida.
+  final String wow;
 
   /// Colore della scena: i temi hanno il loro.
   String get scena => tema ? 'tema' : tipo;
@@ -178,6 +182,7 @@ class Plugin {
       contatta: _s(j['contatta']),
       contributo: c == null ? null : (_i(c['annuale']), _i(c['lifetime'])),
       tema: tema,
+      wow: _s(j['wow']),
     );
   }
 }
@@ -200,12 +205,17 @@ class Programma {
     this.play = '',
     this.ios = '',
     this.icona = '',
+    this.wow = '',
+    this.pagina = '',
   });
 
   final String slug, nome, gruppo, emoji, corta, cosa, versione, codice;
 
   /// Icona originale dal sito (la stessa degli store); vuota se manca → si usa l'emoji.
   final String icona;
+
+  /// contenuto.json della scheda wouuu e pagina della scheda sul sito (vuoti se non ci sono).
+  final String wow, pagina;
 
   /// Link di Google Play (vuoto finché l'app non è pubblicata lì) e dell'App Store.
   final String play, ios;
@@ -217,7 +227,10 @@ class Programma {
 
   /// Piattaforme già disponibili e quelle in arrivo («iPhone · prossimamente»).
   List<String> get disponibili => piattaforme
-      .where((p) => !p.contains('prossimamente') && (defaultTargetPlatform == TargetPlatform.android || !p.contains('Android')))
+      .where(
+        (p) =>
+            !p.contains('prossimamente') && (defaultTargetPlatform == TargetPlatform.android || !p.contains('Android')),
+      )
       .toList();
   List<String> get inArrivo =>
       piattaforme.where((p) => p.contains('prossimamente')).map((p) => p.split('·').first.trim()).toList();
@@ -238,6 +251,8 @@ class Programma {
     play: _s(j['play']),
     ios: _s(j['ios']),
     icona: _s(j['icona']),
+    wow: _s(j['wow']),
+    pagina: _s(j['pagina']),
   );
 }
 
